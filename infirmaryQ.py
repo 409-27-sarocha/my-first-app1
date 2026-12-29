@@ -7,7 +7,7 @@ from datetime import datetime, date
 # ---------------------------------------------------------
 
 st.set_page_config(
-    page_title="Y.W. Infirmary Queue",
+    page_title="Y.R.C Infirmary Queue",
     page_icon="🏥",
     layout="centered",
     initial_sidebar_state="collapsed"
@@ -66,7 +66,7 @@ def go(page):
 def header():
     st.markdown("""
     <div class="hero">
-      <h1>🏥 Y.W. Infirmary Queue</h1>
+      <h1>🏥 Y.R.C Infirmary Queue</h1>
       <p>ระบบคัดกรองอาการเบื้องต้นและจองคิวห้องพยาบาล โรงเรียนยุพราชวิทยาลัย</p>
     </div>
     """, unsafe_allow_html=True)
@@ -107,27 +107,168 @@ if st.session_state.current_user:
 page = st.session_state.page
 
 # 1. เข้าสู่ระบบ / สมัครบัญชี
-if page == "login":
-    st.subheader("1. เข้าสู่ระบบ")
-    st.write("เลือกประเภทผู้ใช้งานเพื่อทดลองระบบ")
-    role = st.radio("ประเภทบัญชี", ["นักเรียน / บุคลากร", "เจ้าหน้าที่ห้องพยาบาล"], horizontal=True)
-    with st.form("login_form"):
-        name = st.text_input("ชื่อ-นามสกุล", placeholder="กรอกชื่อผู้ใช้งาน")
-        if role == "นักเรียน / บุคลากร":
-            student_class = st.text_input("ชั้น / ห้อง / เลขที่", placeholder="เช่น ม.4/1 เลขที่ 12")
-        else:
-            student_class = "เจ้าหน้าที่ห้องพยาบาล"
-        password = st.text_input("รหัสผ่าน (ต้นแบบ)", type="password")
-        submitted = st.form_submit_button("เข้าสู่ระบบ", use_container_width=True)
-    if submitted:
-        if not name.strip() or not password:
-            st.warning("กรุณากรอกชื่อและรหัสผ่านให้ครบ")
-        else:
-            st.session_state.current_user = {
-                "name": name.strip(), "class": student_class, "role": role
-            }
-            go("nurse" if role == "เจ้าหน้าที่ห้องพยาบาล" else "symptoms")
-    st.info("หมายเหตุ: หน้านี้เป็นระบบต้นแบบ รหัสผ่านยังไม่ได้เชื่อมต่อฐานข้อมูลจริง")
+
+# 1. ระบบสมัครสมาชิกและเข้าสู่ระบบ
+import hashlib
+import secrets
+
+if "users" not in st.session_state:
+    st.session_state.users = []
+if page in ("login", "register"):
+    st.subheader("ระบบบัญชีผู้ใช้งาน")
+    if page == "login":
+        st.markdown("### 🏥 เข้าสู่ระบบ")
+        st.write("ระบบห้องพยาบาล โรงเรียนยุพราชวิทยาลัย")
+        with st.form("login_form"):
+            username = st.text_input(
+                "ชื่อบัญชีผู้ใช้",
+                placeholder="กรอกชื่อบัญชีที่สมัครไว้"
+            )
+
+            password = st.text_input(
+                "รหัสผ่าน",
+                type="password"
+            )
+
+            login_button = st.form_submit_button(
+                "เข้าสู่ระบบ",
+                use_container_width=True
+            )
+
+        if login_button:
+            username = username.strip().lower()
+            account = next(
+                (
+                    u for u in st.session_state.users
+                    if u["username"] == username
+                ),
+                None
+            )
+
+            if account is None or not password:
+                st.error("ไม่พบบัญชีผู้ใช้ หรือกรอกข้อมูลไม่ครบ")
+            else:
+                password_hash = hashlib.pbkdf2_hmac(
+                    "sha256",
+                    password.encode("utf-8"),
+                    account["salt"].encode("utf-8"),
+                    200_000
+                ).hex()
+
+                if secrets.compare_digest(
+                    password_hash,
+                    account["password_hash"]
+                ):
+                    st.session_state.current_user = {
+                        "name": account["name"],
+                        "class": account["class"],
+                        "role": account["role"],
+                        "username": account["username"]
+                    }
+
+                    if account["role"] == "เจ้าหน้าที่ห้องพยาบาล":
+                        go("nurse")
+                    else:
+                        go("symptoms")
+                else:
+                    st.error("ชื่อบัญชีหรือรหัสผ่านไม่ถูกต้อง")
+
+        st.write("ยังไม่มีบัญชีใช่ไหม?")
+
+        if st.button("สมัครสมาชิกใหม่", use_container_width=True):
+            go("register")
+
+    elif page == "register":
+        st.markdown("### 📝 สมัครสมาชิก")
+
+        with st.form("register_form"):
+            name = st.text_input("ชื่อ-นามสกุล")
+
+            role = st.selectbox(
+                "ประเภทบัญชี",
+                [
+                    "นักเรียน / บุคลากร",
+                    "เจ้าหน้าที่ห้องพยาบาล"
+                ]
+            )
+
+            if role == "นักเรียน / บุคลากร":
+                student_class = st.text_input(
+                    "ชั้น / ห้อง / เลขที่",
+                    placeholder="เช่น ม.4/1 เลขที่ 12"
+                )
+            else:
+                student_class = "เจ้าหน้าที่ห้องพยาบาล"
+
+            username = st.text_input("ตั้งชื่อบัญชีผู้ใช้")
+
+            password = st.text_input(
+                "ตั้งรหัสผ่าน (อย่างน้อย 8 ตัวอักษร)",
+                type="password"
+            )
+
+            confirm_password = st.text_input(
+                "ยืนยันรหัสผ่าน",
+                type="password"
+            )
+
+            register_button = st.form_submit_button(
+                "ยืนยันการสมัครสมาชิก",
+                use_container_width=True
+            )
+
+        if register_button:
+            username = username.strip().lower()
+
+            if not name.strip() or not username or not password:
+                st.error("กรุณากรอกข้อมูลให้ครบทุกช่อง")
+
+            elif role == "นักเรียน / บุคลากร" and not student_class.strip():
+                st.error("กรุณากรอกชั้น ห้อง และเลขที่")
+
+            elif len(password) < 8:
+                st.error("รหัสผ่านต้องมีอย่างน้อย 8 ตัวอักษร")
+
+            elif password != confirm_password:
+                st.error("รหัสผ่านทั้งสองช่องไม่ตรงกัน")
+
+            elif any(
+                u["username"] == username
+                for u in st.session_state.users
+            ):
+                st.error("ชื่อบัญชีนี้มีผู้ใช้งานแล้ว")
+
+            else:
+                salt = secrets.token_hex(16)
+
+                password_hash = hashlib.pbkdf2_hmac(
+                    "sha256",
+                    password.encode("utf-8"),
+                    salt.encode("utf-8"),
+                    200_000
+                ).hex()
+
+                st.session_state.users.append({
+                    "name": name.strip(),
+                    "class": student_class.strip(),
+                    "role": role,
+                    "username": username,
+                    "salt": salt,
+                    "password_hash": password_hash
+                })
+
+                st.success("สมัครสมาชิกสำเร็จ! กรุณาเข้าสู่ระบบ")
+
+                st.session_state.page = "login"
+                st.rerun()
+
+        if st.button("กลับไปหน้าเข้าสู่ระบบ"):
+            go("login")
+
+    st.info(
+        "หมายเหตุ: บัญชีในต้นแบบนี้เก็บใน Session "
+        "เมื่อรีสตาร์ตแอป ข้อมูลบัญชีอาจหายไป"
+    )
 
 # 2. ข้อมูลผู้ใช้และอาการ
 elif page == "symptoms":

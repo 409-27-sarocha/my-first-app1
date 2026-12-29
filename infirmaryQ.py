@@ -332,32 +332,56 @@ elif page == "assessment":
             if st.button("เลือกบริการ / จองคิว", use_container_width=True):
                 go("booking")
 
-# 4. เลือกบริการและเวลานัดหมาย
+
+
 elif page == "booking":
-    st.subheader("4. เลือกบริการและเวลานัดหมาย") 
-service = st.radio(
-    "เลือกประเภทบริการ",
-    [
-        "ตรวจรักษาที่ห้องพยาบาล",
-        "ทำแผล / ปฐมพยาบาล",
-        "รับยา / คำแนะนำ"
-    ],
-    horizontal=False
-)
-    day = st.date_input("วันที่ต้องการเข้ารับบริการ", value=date.today())
-    slot = st.selectbox("เลือกเวลานัดหมาย", ["10:30 น.", "10:45 น.", "11:00 น.", "11:15 น.", "พักกลางวัน 12:00 น.", "13:00 น.", "13:15 น."])
+    st.subheader("4. เลือกบริการและเวลานัดหมาย")
+
+    service = st.radio(
+        "เลือกประเภทบริการ",
+        [
+            "ตรวจรักษาที่ห้องพยาบาล",
+            "ทำแผล / ปฐมพยาบาล",
+            "รับยา / คำแนะนำ"
+        ],
+        horizontal=False
+    )
+
+    day = st.date_input(
+        "วันที่ต้องการเข้ารับบริการ",
+        value=date.today()
+    )
+
+    slot = st.selectbox(
+        "เลือกเวลานัดหมาย",
+        [
+            "10:30 น.",
+            "10:45 น.",
+            "11:00 น.",
+            "11:15 น.",
+            "12:00 น.",
+            "13:00 น.",
+            "13:15 น."
+        ]
+    )
+
     if st.button("ยืนยันการจองคิว", use_container_width=True):
         ticket = make_queue_number()
         a = st.session_state.get("assessment", {})
+
         item = {
-            "ticket": ticket, "name": user_name(),
-            "class": (st.session_state.current_user or {}).get("class", ""),
-            "service": service, "date": str(day), "time": slot,
+            "ticket": ticket,
+            "name": user_name(),
+            "class": st.session_state.current_user.get("class", ""),
+            "service": service,
+            "date": str(day),
+            "time": slot,
             "level": a.get("level", "ยังไม่ประเมิน"),
             "symptoms": a.get("symptoms", []),
             "status": "รอเรียกคิว",
             "created": datetime.now().strftime("%d/%m/%Y %H:%M")
         }
+
         st.session_state.queue.append(item)
         st.session_state.last_ticket = ticket
         go("ticket")
